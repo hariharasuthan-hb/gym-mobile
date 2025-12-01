@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,16 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
+import SubscriptionCheck from '../../components/SubscriptionCheck';
+import DashboardStats from '../../components/DashboardStats';
+import { getProfile } from '../../api/auth';
+import { getCurrentSubscription } from '../../api/subscription';
 
 export default function DashboardScreen({ navigation }) {
+  const [profile, setProfile] = useState(null);
+  const [subscription, setSubscription] = useState(null);
+  const [loading, setLoading] = useState(true);
+
   const menuItems = [
     { title: 'Workout Plans', screen: 'Workout' },
     { title: 'Diet Plans', screen: 'Diet' },
@@ -17,36 +25,78 @@ export default function DashboardScreen({ navigation }) {
     { title: 'Subscription', screen: 'Subscription' },
   ];
 
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+      const [profileResponse, subscriptionResponse] = await Promise.all([
+        getProfile(),
+        getCurrentSubscription()
+      ]);
+
+      if (profileResponse.data?.status) {
+        setProfile(profileResponse.data.data);
+      }
+
+      if (subscriptionResponse.data?.status === 'active') {
+        setSubscription(subscriptionResponse.data);
+      }
+    } catch (error) {
+      console.error('Dashboard data loading error:', error);
+      // Continue with empty data - dashboard will show defaults
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLogout = () => {
     navigation.replace('Login');
   };
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Gym Dashboard</Text>
-        <Text style={styles.subtitle}>Welcome to your fitness journey!</Text>
-      </View>
+    <SubscriptionCheck navigation={navigation}>
+      <ScrollView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Gym Dashboard</Text>
+          <Text style={styles.subtitle}>
+            {profile?.name ? `Welcome back, ${profile.name}!` : 'Welcome to your fitness journey!'}
+          </Text>
+        </View>
 
-      <View style={styles.grid}>
+        {/* Dashboard Stats */}
+        <DashboardStats
+          subscription={subscription}
+          profile={profile}
+          stats={profile?.stats}
+        />
+
+        <View style={styles.grid}>
         {menuItems.map((item, index) => (
           <TouchableOpacity
             key={index}
             style={styles.card}
             onPress={() => {
-              Alert.alert('Info', `${item.title} feature coming soon!`);
+              if (item.screen) {
+                navigation.navigate(item.screen);
+              } else {
+                Alert.alert('Info', `${item.title} feature coming soon!`);
+              }
             }}
           >
             <Text style={styles.cardTitle}>{item.title}</Text>
             <Text style={styles.cardSubtitle}>Manage your {item.title.toLowerCase()}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+        </View>
 
-      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-        <Text style={styles.logoutText}>Logout</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+          <Text style={styles.logoutText}>Logout</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SubscriptionCheck>
   );
 }
 
@@ -59,6 +109,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1a1a2e',
     padding: 30,
     paddingTop: 60,
+    paddingBottom: 20,
     alignItems: 'center',
   },
   title: {

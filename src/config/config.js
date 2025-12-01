@@ -23,6 +23,7 @@ export const config = {
   },
   website: {
     baseUrl: serverConfig.baseUrl,
+    loginUrl: `${serverConfig.baseUrl}/`,
     subscribeUrl: `${serverConfig.baseUrl}/`,
     supportUrl: `${serverConfig.baseUrl}/support`,
   },
